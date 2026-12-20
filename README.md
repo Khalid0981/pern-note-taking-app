@@ -64,7 +64,7 @@ Follow these steps to run the project locally.
 
 Make sure you have installed:
 
-- [Node.js](https://nodejs.org/)
+- [Node.js](https://nodejs.org/) (v20+)
 - [PostgreSQL](https://www.postgresql.org/)
 - [Git](https://git-scm.com/)
 
@@ -72,74 +72,48 @@ Make sure you have installed:
 
 ```bash
 git clone https://github.com/Khalid0981/pern-note-taking-app.git
-```
-
-Navigate to the project directory:
-
-```bash
 cd pern-note-taking-app
 ```
 
 ### 2. Setup the Backend
 
-Navigate to the server directory:
-
 ```bash
 cd server
-```
-
-Install dependencies:
-
-```bash
 npm install
 ```
 
-Create a `.env` file in the server directory.
-
-Add your PostgreSQL connection configuration using the environment variable names expected by your backend code.
-
-Example:
+Copy `server/.env.example` to `server/.env` and configure your values:
 
 ```env
-PORT=5001
-DATABASE_URL=your_postgresql_connection_string
+DATABASE_URL=postgresql://user:password@localhost:5432/notes_db
+PORT=3000
+NODE_ENV=development
+CLIENT_URL=http://localhost:5173
+JWT_SECRET=replace_with_a_long_random_secret
+JWT_EXPIRES_IN=7d
 ```
 
-**Important:** The actual environment variable names may differ depending on your backend implementation.
+Generate a strong `JWT_SECRET` (e.g. `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`).
 
-Start the backend development server:
+Start the backend server:
 
 ```bash
 npm run dev
 ```
+
+The `users` and `notes` tables are created automatically on startup if they do not exist.
 
 ### 3. Setup the Frontend
 
-Open a new terminal and navigate to the client directory:
+Open a new terminal:
 
 ```bash
 cd client
-```
-
-Install dependencies:
-
-```bash
 npm install
-```
-
-Start the frontend development server:
-
-```bash
 npm run dev
 ```
 
-Vite will display the local URL in your terminal, typically:
-
-```text
-http://localhost:5173
-```
-
-Open this URL in your browser.
+By default, the Vite dev server proxies `/api` requests to `http://localhost:3000`. Open `http://localhost:5173` in your browser.
 
 ## 📜 Available Scripts
 
@@ -154,22 +128,60 @@ Open this URL in your browser.
 
 ### Server
 
-| Command       | Description                     |
-| ------------- | ------------------------------- |
-| `npm run dev` | Start the backend using Nodemon |
+| Command         | Description                        |
+| --------------- | ---------------------------------- |
+| `npm start`     | Start the production server        |
+| `npm run dev`   | Start the backend using Nodemon    |
 
 ## 🗄️ Database
 
-This application uses PostgreSQL as its relational database.
+The server automatically initializes the `users` and `notes` tables on startup:
 
-Ensure that:
+```sql
+CREATE TABLE IF NOT EXISTS users (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    email VARCHAR(255) NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
 
-- PostgreSQL is installed and running.
-- A database has been created for the application.
-- The backend is configured with valid database connection credentials.
-- The required database tables have been created.
+CREATE TABLE IF NOT EXISTS notes (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title VARCHAR(255) NOT NULL,
+    content TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+```
 
-Database schema and SQL initialization instructions can be added here.
+## 🔐 API Endpoints
+
+- `POST /api/auth/register` – Create an account and receive a JWT
+- `POST /api/auth/login` – Sign in and receive a JWT
+- `GET /api/auth/me` – Get the currently authenticated user (Bearer token required)
+- `GET /api/notes`, `POST /api/notes`, `GET /api/notes/:id`, `PUT /api/notes/:id`, `DELETE /api/notes/:id` – Scoped strictly to the authenticated user
+
+## 🚢 Deployment Notes
+
+### Backend (`server/`)
+- **Start command:** `npm start`
+- **Health check:** `GET /api/health`
+- **Environment variables:**
+  - `DATABASE_URL` – PostgreSQL connection string (SSL is automatically enabled in production for non-localhost hosts; override with `DB_SSL=true|false`)
+  - `JWT_SECRET` – Required secret for signing JWTs (must be at least 32 characters in production)
+  - `JWT_EXPIRES_IN` – Optional token lifetime (defaults to `7d`)
+  - `NODE_ENV=production`
+  - `CLIENT_URL` – Allowed frontend origin(s), comma-separated (e.g. `https://your-app.vercel.app`)
+  - `PORT` – Provided automatically by most hosts (defaults to `3000`)
+
+### Frontend (`client/`)
+- **Build command:** `npm run build`
+- **Output directory:** `dist`
+- **Environment variables:**
+  - `VITE_API_URL` – Full backend API URL including `/api` (e.g. `https://your-api.onrender.com/api`)
+- **SPA routing:** Configure your static host to rewrite all routes to `/index.html` so direct visits to `/create` and `/note/:id` do not 404.
 
 ## 🖥️ Screenshots
 
