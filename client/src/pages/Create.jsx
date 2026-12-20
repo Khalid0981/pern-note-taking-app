@@ -5,6 +5,9 @@ import toast from "react-hot-toast";
 
 import api from "../utils/axios.js";
 
+const MAX_TITLE = 255;
+const MAX_CONTENT = 10000;
+
 const Create = () => {
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
@@ -47,42 +50,72 @@ const Create = () => {
             Back to Notes
           </Link>
 
-          <div className="card bg-base-100">
+          <div className="card bg-base-100 shadow-md border border-base-content/5">
             <div className="card-body">
               <h2 className="card-title text-2xl mb-4">Create New Note</h2>
 
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div className="form-control">
-                  <label htmlFor="create-title" className="label">
-                    <span className="label-text">Title</span>
-                  </label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label htmlFor="create-title" className="label p-0">
+                      <span className="label-text font-medium">Title</span>
+                    </label>
+                    <span
+                      className={`text-xs ${
+                        title.length >= MAX_TITLE
+                          ? "text-error"
+                          : "text-base-content/50"
+                      }`}
+                    >
+                      {title.length}/{MAX_TITLE}
+                    </span>
+                  </div>
                   <input
                     id="create-title"
                     type="text"
-                    placeholder="Note Title"
+                    autoFocus
+                    placeholder="Give your note a clear title"
                     className="input input-bordered w-full"
-                    maxLength={255}
+                    maxLength={MAX_TITLE}
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                   />
                 </div>
 
                 <div className="form-control">
-                  <label htmlFor="create-content" className="label">
-                    <span className="label-text">Content</span>
-                  </label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label htmlFor="create-content" className="label p-0">
+                      <span className="label-text font-medium">Content</span>
+                    </label>
+                    <span
+                      className={`text-xs ${
+                        content.length >= MAX_CONTENT
+                          ? "text-error"
+                          : "text-base-content/50"
+                      }`}
+                    >
+                      {content.length.toLocaleString()}/{MAX_CONTENT.toLocaleString()}
+                    </span>
+                  </div>
                   <textarea
                     id="create-content"
                     placeholder="Write your note here..."
-                    className="textarea textarea-bordered h-32 w-full"
-                    maxLength={10000}
+                    className="textarea textarea-bordered min-h-60 w-full leading-relaxed"
+                    maxLength={MAX_CONTENT}
                     value={content}
                     onChange={(e) => setContent(e.target.value)}
                   />
                 </div>
 
-                <div className="card-actions justify-end">
-                  <button type="submit" className="btn btn-primary" disabled={loading}>
+                <div className="card-actions justify-end gap-2 pt-2">
+                  <Link to="/" className="btn btn-ghost">
+                    Cancel
+                  </Link>
+                  <button
+                    type="submit"
+                    className="btn btn-primary"
+                    disabled={loading}
+                  >
                     {loading ? "Creating..." : "Create Note"}
                   </button>
                 </div>

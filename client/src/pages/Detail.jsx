@@ -3,13 +3,20 @@ import { Link, useNavigate, useParams } from "react-router";
 import { toast } from "react-hot-toast";
 import { ArrowLeftIcon, LoaderIcon, Trash2Icon } from "lucide-react";
 
+import ConfirmModal from "../components/ConfirmModal.jsx";
 import api from "../utils/axios.js";
+import { formatFullDate, formatRelativeDate } from "../utils/formatDate.js";
+
+const MAX_TITLE = 255;
+const MAX_CONTENT = 10000;
 
 const Detail = () => {
   const [note, setNote] = useState(null);
+  const [initialNote, setInitialNote] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   const navigate = useNavigate();
   const { id } = useParams();
@@ -20,7 +27,10 @@ const Detail = () => {
     const fetchNote = async () => {
       try {
         const res = await api.get(`/notes/${id}`);
-        if (active) setNote(res.data);
+        if (active) {
+          setNote(res.data);
+          setInitialNote({ title: res.data.title, content: res.data.content });
+        }
       } catch (error) {
         console.error("Error fetching note:", error);
         if (active) {
@@ -38,9 +48,24 @@ const Detail = () => {
     };
   }, [id]);
 
-  const handleDelete = async () => {
+  const hasChanges =
+    Boolean(note && initialNote) &&
+    (note.title !== initialNote.title || note.content !== initialNote.content);
+
+  useEffect(() => {
+    if (!hasChanges) return;
+
+    const handleBeforeUnload = (e) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [hasChanges]);
+
+  const handleDeleteConfirm = async () => {
     if (deleting) return;
-    if (!window.confirm("Are you sure you want to delete this note?")) return;
 
     setDeleting(true);
     try {
@@ -51,6 +76,7 @@ const Detail = () => {
       console.error("Error deleting note:", error);
       toast.error(error.response?.data?.message || "Failed to delete note");
       setDeleting(false);
+      setConfirmOpen(false);
     }
   };
 
@@ -66,12 +92,13 @@ const Detail = () => {
 
     setSaving(true);
     try {
-      await api.put(`/notes/${id}`, {
+      const res = await api.put(`/notes/${id}`, {
         title: trimmedTitle,
         content: trimmedContent,
       });
+      setNote(res.data);
+      setInitialNote({ title: res.data.title, content: res.data.content });
       toast.success("Note updated successfully");
-      navigate("/");
     } catch (error) {
       console.error("Error updating note:", error);
       toast.error(error.response?.data?.message || "Failed to update note");
@@ -117,49 +144,93 @@ const Detail = () => {
               Back to Notes
             </Link>
             <button
-              onClick={handleDelete}
+              type="button"
+              onClick={() => setConfirmOpen(true)}
               disabled={deleting}
-              className="btn btn-error btn-outline"
+              className="btn btn-error btn-outline btn-sm sm:btn-md"
             >
-              <Trash2Icon className="size-5" />
-              {deleting ? "Deleting..." : "Delete Note"}
+              <Trash2Icon className="size-4 sm:size-5" />
+              Delete Note
             </button>
           </div>
 
-          <div className="card bg-base-100">
+          <div className="card bg-base-100 shadow-md border border-base-content/5">
             <div className="card-body">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div>
+                  <h2 className="card-title text-2xl">Edit Note</h2>
+                  <p
+                    className="text-xs text-base-content/60 mt-1"
+                    title={formatFullDate(note.updatedAt)}
+                  >
+                    Last updated {formatRelativeDate(note.updatedAt)}
+                  </p>
+                </div>
+                {hasChanges && (
+                  <span className="badge badge-warning badge-outline text-xs">
+                    Unsaved changes
+                  </span>
+                )}
+              </div>
+
               <form onSubmit={handleSave} className="space-y-4">
                 <div className="form-control">
-                  <label htmlFor="detail-title" className="label">
-                    <span className="label-text">Title</span>
-                  </label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label htmlFor="detail-title" className="label p-0">
+                      <span className="label-text font-medium">Title</span>
+                    </label>
+                    <span
+                      className={`text-xs ${
+                        note.title.length >= MAX_TITLE
+                          ? "text-error"
+                          : "text-base-content/50"
+                      }`}
+                    >
+                      {note.title.length}/{MAX_TITLE}
+                    </span>
+                  </div>
                   <input
                     id="detail-title"
                     type="text"
                     placeholder="Note Title"
                     className="input input-bordered w-full"
-                    maxLength={255}
+                    maxLength={MAX_TITLE}
                     value={note.title}
                     onChange={(e) => setNote({ ...note, title: e.target.value })}
                   />
                 </div>
 
                 <div className="form-control">
-                  <label htmlFor="detail-content" className="label">
-                    <span className="label-text">Content</span>
-                  </label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label htmlFor="detail-content" className="label p-0">
+                      <span className="label-text font-medium">Content</span>
+                    </label>
+                    <span
+                      className={`text-xs ${
+                        note.content.length >= MAX_CONTENT
+                          ? "text-error"
+                          : "text-base-content/50"
+                      }`}
+                    >
+                      {note.content.length.toLocaleString()}/{MAX_CONTENT.toLocaleString()}
+                    </span>
+                  </div>
                   <textarea
                     id="detail-content"
                     placeholder="Write your note here..."
-                    className="textarea textarea-bordered h-32 w-full"
-                    maxLength={10000}
+                    className="textarea textarea-bordered min-h-60 w-full leading-relaxed"
+                    maxLength={MAX_CONTENT}
                     value={note.content}
                     onChange={(e) => setNote({ ...note, content: e.target.value })}
                   />
                 </div>
 
-                <div className="card-actions justify-end">
-                  <button type="submit" className="btn btn-primary" disabled={saving}>
+                <div className="card-actions justify-end gap-2 pt-2">
+                  <button
+                    type="submit"
+                    className="btn btn-primary"
+                    disabled={saving || !hasChanges}
+                  >
                     {saving ? "Saving..." : "Save Changes"}
                   </button>
                 </div>
@@ -168,6 +239,16 @@ const Detail = () => {
           </div>
         </div>
       </div>
+
+      <ConfirmModal
+        isOpen={confirmOpen}
+        title="Delete note?"
+        message={`Are you sure you want to delete "${note.title}"? This action cannot be undone.`}
+        confirmText="Delete Note"
+        loading={deleting}
+        onConfirm={handleDeleteConfirm}
+        onCancel={() => setConfirmOpen(false)}
+      />
     </div>
   );
 };

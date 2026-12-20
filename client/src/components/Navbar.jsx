@@ -14,31 +14,49 @@ const Navbar = () => {
     navigate("/login");
   };
 
+  const initial = user?.name?.trim()?.charAt(0)?.toUpperCase() || "?";
+
   return (
-    <header className="bg-base-300 border-b border-base-content/10">
-      <div className="mx-auto max-w-7xl p-4">
-        <div className="flex items-center justify-between gap-4">
-          <Link to="/" className="text-2xl sm:text-3xl font-bold text-primary font-mono tracking-tight">
+    <header className="bg-base-300 border-b border-base-content/10 sticky top-0 z-20">
+      <div className="mx-auto max-w-7xl px-4 py-3 sm:py-4">
+        <div className="flex items-center justify-between gap-3">
+          <Link
+            to="/"
+            className="text-xl sm:text-3xl font-bold text-primary font-mono tracking-tight truncate"
+          >
             Note Taking App
           </Link>
-          <div className="flex items-center gap-2 sm:gap-4">
+
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             {user && (
-              <span className="hidden sm:inline text-sm text-base-content/70 truncate max-w-40">
-                {user.name}
-              </span>
+              <div
+                className="hidden sm:flex items-center gap-2 px-2 py-1 rounded-full bg-base-200/80"
+                title={user.email}
+              >
+                <span className="size-7 rounded-full bg-primary/20 text-primary text-xs font-bold flex items-center justify-center">
+                  {initial}
+                </span>
+                <span className="text-sm text-base-content/80 truncate max-w-36 pr-1">
+                  {user.name}
+                </span>
+              </div>
             )}
+
             <Link to="/create" className="btn btn-primary btn-sm sm:btn-md">
               <PlusIcon className="size-4 sm:size-5" />
               <span>New Note</span>
             </Link>
+
             {user && (
               <button
+                type="button"
                 onClick={handleLogout}
                 className="btn btn-ghost btn-sm sm:btn-md"
                 aria-label="Sign out"
+                title="Sign out"
               >
                 <LogOutIcon className="size-4 sm:size-5" />
-                <span className="hidden sm:inline">Logout</span>
+                <span className="hidden md:inline">Logout</span>
               </button>
             )}
           </div>
